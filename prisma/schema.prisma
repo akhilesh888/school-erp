@@ -1,0 +1,1096 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model academic_sessions {
+  id                               String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_name                     String                               @unique @db.VarChar(20)
+  start_date                       DateTime                             @db.Date
+  end_date                         DateTime                             @db.Date
+  status                           String                               @unique(map: "one_active_academic_session", where: raw("((status)::text = 'Active'::text)")) @default("Draft") @db.VarChar(20)
+  created_at                       DateTime                             @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                             @default(now()) @db.Timestamptz(6)
+  session_class_admission_settings session_class_admission_settings[]
+  studentAdmissionNumberSequences  student_admission_number_sequences[]
+  students                         students[]                           @relation("StudentAdmissionSession")
+  sections                         sections[]
+  student_enrollments              student_enrollments[]
+  class_subjects                   class_subjects[]
+  examinations                     examinations[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_application_fields {
+  id                         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  field_code                 String                       @unique(map: "admission_application_fields_code_unique") @db.VarChar(60)
+  field_name                 String                       @db.VarChar(150)
+  field_group                String                       @db.VarChar(50)
+  description                String?
+  is_core_required           Boolean                      @default(false)
+  display_order              Int
+  is_active                  Boolean                      @default(true)
+  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  application_field_settings application_field_settings[]
+
+  @@index([is_active], map: "idx_admission_fields_active")
+  @@index([field_group, display_order], map: "idx_admission_fields_group_order")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_application_transfers {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id         String                 @unique(map: "uq_application_transfer") @db.Uuid
+  student_id             String?                @db.Uuid
+  transfer_status        String                 @default("Pending") @db.VarChar(20)
+  transferred_by         String?                @db.Uuid
+  transferred_at         DateTime?              @db.Timestamptz(6)
+  failure_reason         String?
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime               @default(now()) @db.Timestamptz(6)
+  admission_applications admission_applications @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+  students               students?              @relation(fields: [student_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([transfer_status], map: "idx_application_transfers_status")
+  @@index([student_id], map: "idx_application_transfers_student")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_applications {
+  id                                                                                                         String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicant_account_id                                                                                       String                           @db.Uuid
+  admission_setting_id                                                                                       String                           @db.Uuid
+  application_number                                                                                         String?                          @unique @db.VarChar(40)
+  application_status                                                                                         String                           @default("Draft") @db.VarChar(20)
+  submission_processing_status                                                                               String                           @default("NotStarted") @db.VarChar(20)
+  student_full_name                                                                                          String?                          @db.VarChar(150)
+  date_of_birth                                                                                              DateTime?                        @db.Date
+  gender                                                                                                     String?                          @db.VarChar(10)
+  photo_storage_key                                                                                          String?
+  photo_mime_type                                                                                            String?                          @db.VarChar(50)
+  photo_file_size_bytes                                                                                      Int?
+  nationality                                                                                                String?                          @default("Indian") @db.VarChar(100)
+  religion                                                                                                   String?                          @db.VarChar(100)
+  mother_tongue                                                                                              String?                          @db.VarChar(100)
+  parent_guardian_name                                                                                       String?                          @db.VarChar(150)
+  parent_relationship                                                                                        String?                          @db.VarChar(20)
+  parent_mobile                                                                                              String?                          @db.VarChar(10)
+  parent_email                                                                                               String?                          @db.VarChar(254)
+  previous_school_name                                                                                       String?                          @db.VarChar(200)
+  last_class_studied                                                                                         String?                          @db.VarChar(100)
+  sibling_student_id                                                                                         String?                          @db.VarChar(50)
+  sibling_relationship                                                                                       String?                          @db.VarChar(10)
+  permanent_same_as_correspondence                                                                           Boolean                          @default(false)
+  application_fee_snapshot                                                                                   Int?
+  payment_success_at                                                                                         DateTime?                        @db.Timestamptz(6)
+  agreement_accepted_at                                                                                      DateTime?                        @db.Timestamptz(6)
+  agreement_version                                                                                          String?                          @db.VarChar(20)
+  submitted_at                                                                                               DateTime?                        @db.Timestamptz(6)
+  created_at                                                                                                 DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                                 DateTime                         @default(now()) @db.Timestamptz(6)
+  admission_application_transfers                                                                            admission_application_transfers?
+  session_class_admission_settings                                                                           session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onUpdate: NoAction)
+  applicant_accounts                                                                                         applicant_accounts               @relation(fields: [applicant_account_id], references: [id], onUpdate: NoAction)
+  admission_email_logs                                                                                       admission_email_logs[]
+  admission_exam_marks                                                                                       admission_exam_marks[]
+  admission_interview_marks                                                                                  admission_interview_marks?
+  admission_payment_attempts                                                                                 admission_payment_attempts?
+  admission_results                                                                                          admission_results?
+  applicant_notifications                                                                                    applicant_notifications[]
+  application_addresses                                                                                      application_addresses[]
+  application_bonus_claims                                                                                   application_bonus_claims[]
+  application_duplicate_reviews_application_duplicate_reviews_application_idToadmission_applications         application_duplicate_reviews[]  @relation("application_duplicate_reviews_application_idToadmission_applications")
+  application_duplicate_reviews_application_duplicate_reviews_matched_application_idToadmission_applications application_duplicate_reviews[]  @relation("application_duplicate_reviews_matched_application_idToadmission_applications")
+
+  @@index([applicant_account_id], map: "idx_admission_applications_account")
+  @@index([created_at(sort: Desc)], map: "idx_admission_applications_created")
+  @@index([admission_setting_id, application_status], map: "idx_admission_applications_setting_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_audit_logs {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id    String?  @db.Uuid
+  action_code String   @db.VarChar(60)
+  entity_type String   @db.VarChar(50)
+  entity_id   String   @db.Uuid
+  old_values  Json?
+  new_values  Json?
+  ip_address  String?  @db.Inet
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([actor_id, created_at(sort: Desc)], map: "idx_admission_audit_actor")
+  @@index([created_at(sort: Desc)], map: "idx_admission_audit_created")
+  @@index([entity_type, entity_id, created_at(sort: Desc)], map: "idx_admission_audit_entity")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_bonus_config {
+  id                               String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_setting_id             String                           @db.Uuid
+  category_code                    String                           @db.VarChar(50)
+  category_name                    String                           @db.VarChar(100)
+  bonus_marks                      Int                              @default(0)
+  is_enabled                       Boolean                          @default(false)
+  created_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  session_class_admission_settings session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  application_bonus_claims         application_bonus_claims[]
+
+  @@unique([admission_setting_id, category_code], map: "unique_admission_bonus_category")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_document_checklist {
+  id                               String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_setting_id             String                           @db.Uuid
+  document_name                    String                           @db.VarChar(150)
+  description                      String?
+  is_required                      Boolean                          @default(true)
+  display_order                    Int
+  is_active                        Boolean                          @default(true)
+  created_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  session_class_admission_settings session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_email_logs {
+  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicant_account_id   String?                 @db.Uuid
+  application_id         String?                 @db.Uuid
+  recipient_email        String                  @db.VarChar(254)
+  template_code          String                  @db.VarChar(60)
+  provider_code          String                  @db.VarChar(30)
+  provider_message_id    String?                 @db.VarChar(150)
+  delivery_status        String                  @default("Pending") @db.VarChar(20)
+  failure_reason         String?
+  sent_at                DateTime?               @db.Timestamptz(6)
+  created_at             DateTime                @default(now()) @db.Timestamptz(6)
+  applicant_accounts     applicant_accounts?     @relation(fields: [applicant_account_id], references: [id], onUpdate: NoAction)
+  admission_applications admission_applications? @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+
+  @@unique([provider_code, provider_message_id], map: "uq_admission_email_provider_message", where: raw("(provider_message_id IS NOT NULL)"))
+  @@index([applicant_account_id, created_at(sort: Desc)], map: "idx_admission_email_logs_account")
+  @@index([application_id], map: "idx_admission_email_logs_application", where: raw("(application_id IS NOT NULL)"))
+  @@index([delivery_status, created_at(sort: Desc)], map: "idx_admission_email_logs_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_exam_marks {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id         String                 @db.Uuid
+  admission_subject_id   String                 @db.Uuid
+  marks_obtained         Int
+  entered_by             String                 @db.Uuid
+  entered_at             DateTime               @default(now()) @db.Timestamptz(6)
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime               @default(now()) @db.Timestamptz(6)
+  admission_subjects     admission_subjects     @relation(fields: [admission_subject_id], references: [id], onUpdate: NoAction)
+  admission_applications admission_applications @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+
+  @@unique([application_id, admission_subject_id], map: "uq_application_exam_subject")
+  @@index([application_id], map: "idx_exam_marks_application")
+  @@index([entered_by], map: "idx_exam_marks_entered_by")
+  @@index([admission_subject_id], map: "idx_exam_marks_subject")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_exam_settings {
+  id                               String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_setting_id             String                           @unique(map: "uq_admission_exam_setting") @db.Uuid
+  admit_card_release_at            DateTime?                        @db.Timestamptz(6)
+  exam_date                        DateTime?                        @db.Date
+  exam_start_time                  DateTime?                        @db.Time(6)
+  exam_end_time                    DateTime?                        @db.Time(6)
+  exam_centre_name                 String?                          @db.VarChar(200)
+  exam_centre_address              String?
+  interview_qualifying_count       Int?
+  qualification_result_publish_at  DateTime?                        @db.Timestamptz(6)
+  interview_schedule_release_at    DateTime?                        @db.Timestamptz(6)
+  interview_date                   DateTime?                        @db.Date
+  interview_start_time             DateTime?                        @db.Time(6)
+  interview_end_time               DateTime?                        @db.Time(6)
+  interview_centre_name            String?                          @db.VarChar(200)
+  interview_centre_address         String?
+  final_merit_publish_at           DateTime?                        @db.Timestamptz(6)
+  created_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  session_class_admission_settings session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_interview_marks {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id         String                 @unique(map: "uq_application_interview_marks") @db.Uuid
+  marks_obtained         Int
+  entered_by             String                 @db.Uuid
+  entered_at             DateTime               @default(now()) @db.Timestamptz(6)
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime               @default(now()) @db.Timestamptz(6)
+  admission_applications admission_applications @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+
+  @@index([entered_at(sort: Desc)], map: "idx_interview_marks_entered_at")
+  @@index([entered_by], map: "idx_interview_marks_entered_by")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_number_sequences {
+  id                               String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_setting_id             String                           @db.Uuid
+  number_type                      String                           @db.VarChar(20)
+  prefix                           String                           @db.VarChar(30)
+  next_number                      Int                              @default(1)
+  number_padding                   Int                              @default(4)
+  created_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  session_class_admission_settings session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onUpdate: NoAction)
+
+  @@unique([admission_setting_id, number_type], map: "uq_admission_number_sequence")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_payment_attempts {
+  id                      String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id          String                  @unique(map: "uq_payment_one_success_per_application", where: raw("((payment_status)::text = 'Success'::text)")) @db.Uuid
+  gateway_config_id       String                  @db.Uuid
+  attempt_number          Int
+  provider_code           String                  @db.VarChar(30)
+  amount                  Int
+  currency                String                  @default("INR") @db.VarChar(3)
+  payment_status          String                  @default("Pending") @db.VarChar(20)
+  idempotency_key         String                  @unique(map: "uq_payment_idempotency_key") @db.VarChar(100)
+  gateway_order_id        String?                 @db.VarChar(150)
+  gateway_payment_id      String?                 @db.VarChar(150)
+  transaction_reference   String?                 @db.VarChar(150)
+  failure_reason          String?
+  initiated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  completed_at            DateTime?               @db.Timestamptz(6)
+  created_at              DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                @default(now()) @db.Timestamptz(6)
+  admission_applications  admission_applications  @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+  payment_gateway_configs payment_gateway_configs @relation(fields: [gateway_config_id], references: [id], onUpdate: NoAction)
+
+  @@unique([application_id, attempt_number], map: "uq_payment_attempt_number")
+  @@unique([provider_code, gateway_payment_id], map: "uq_payment_provider_transaction", where: raw("(gateway_payment_id IS NOT NULL)"))
+  @@index([application_id], map: "idx_payment_attempts_application")
+  @@index([gateway_config_id], map: "idx_payment_attempts_gateway")
+  @@index([payment_status], map: "idx_payment_attempts_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model admission_results {
+  id                             String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id                 String                 @unique(map: "uq_admission_result_application") @db.Uuid
+  entrance_total_marks           Int?
+  entrance_maximum_marks         Int?
+  entrance_percentage            Decimal?               @db.Decimal(5, 2)
+  entrance_rank                  Int?
+  interview_qualification_status String?                @db.VarChar(20)
+  interview_marks                Int?
+  approved_bonus_marks           Int                    @default(0)
+  final_selection_score          Int?
+  final_rank                     Int?
+  final_selection_status         String?                @db.VarChar(20)
+  final_result_finalized         Boolean                @default(false)
+  finalized_by                   String?                @db.Uuid
+  finalized_at                   DateTime?              @db.Timestamptz(6)
+  published_at                   DateTime?              @db.Timestamptz(6)
+  created_at                     DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at                     DateTime               @default(now()) @db.Timestamptz(6)
+  entrance_result_finalized      Boolean                @default(false)
+  entrance_finalized_by          String?                @db.Uuid
+  entrance_finalized_at          DateTime?              @db.Timestamptz(6)
+  admission_applications         admission_applications @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+
+  @@index([entrance_rank], map: "idx_admission_results_entrance_rank", where: raw("(entrance_rank IS NOT NULL)"))
+  @@index([final_rank], map: "idx_admission_results_final_rank", where: raw("(final_rank IS NOT NULL)"))
+  @@index([final_selection_status], map: "idx_admission_results_selection_status", where: raw("(final_selection_status IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model admission_subjects {
+  id                               String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_setting_id             String                           @db.Uuid
+  subject_name                     String                           @db.VarChar(100)
+  maximum_marks                    Int
+  display_order                    Int
+  created_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  admission_exam_marks             admission_exam_marks[]
+  session_class_admission_settings session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([admission_setting_id, display_order], map: "unique_subject_display_order")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model applicant_accounts {
+  id                          String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                       String                        @unique(map: "applicant_accounts_email_unique") @db.VarChar(254)
+  email_verified_at           DateTime                      @db.Timestamptz(6)
+  status                      String                        @default("Active") @db.VarChar(20)
+  created_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  updated_at                  DateTime                      @default(now()) @db.Timestamptz(6)
+  admission_applications      admission_applications[]
+  admission_email_logs        admission_email_logs[]
+  applicant_notifications     applicant_notifications[]
+  applicant_otp_verifications applicant_otp_verifications[]
+  applicant_profiles          applicant_profiles?
+  applicant_sessions          applicant_sessions[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model applicant_notifications {
+  id                     String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicant_account_id   String                  @db.Uuid
+  application_id         String?                 @db.Uuid
+  notification_type      String                  @db.VarChar(50)
+  title                  String                  @db.VarChar(150)
+  message                String
+  deduplication_key      String?                 @db.VarChar(150)
+  read_at                DateTime?               @db.Timestamptz(6)
+  created_at             DateTime                @default(now()) @db.Timestamptz(6)
+  applicant_accounts     applicant_accounts      @relation(fields: [applicant_account_id], references: [id], onUpdate: NoAction)
+  admission_applications admission_applications? @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+
+  @@unique([applicant_account_id, deduplication_key], map: "uq_applicant_notifications_deduplication", where: raw("(deduplication_key IS NOT NULL)"))
+  @@index([applicant_account_id, created_at(sort: Desc)], map: "idx_applicant_notifications_account")
+  @@index([application_id], map: "idx_applicant_notifications_application", where: raw("(application_id IS NOT NULL)"))
+  @@index([applicant_account_id, created_at(sort: Desc)], map: "idx_applicant_notifications_unread", where: raw("(read_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model applicant_otp_verifications {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email                String              @db.VarChar(254)
+  applicant_account_id String?             @db.Uuid
+  challenge_token_hash String              @unique(map: "applicant_otp_challenge_unique")
+  otp_hash             String
+  expires_at           DateTime            @db.Timestamptz(6)
+  attempts             Int                 @default(0) @db.SmallInt
+  resend_available_at  DateTime            @db.Timestamptz(6)
+  consumed_at          DateTime?           @db.Timestamptz(6)
+  invalidated_at       DateTime?           @db.Timestamptz(6)
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime            @default(now()) @db.Timestamptz(6)
+  applicant_accounts   applicant_accounts? @relation(fields: [applicant_account_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([applicant_account_id], map: "idx_applicant_otp_account")
+  @@index([email, created_at(sort: Desc)], map: "idx_applicant_otp_email_created")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model applicant_profiles {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicant_account_id String             @unique(map: "applicant_profiles_account_unique") @db.Uuid
+  parent_guardian_name String             @db.VarChar(150)
+  mobile               String             @db.VarChar(10)
+  created_at           DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime           @default(now()) @db.Timestamptz(6)
+  applicant_accounts   applicant_accounts @relation(fields: [applicant_account_id], references: [id], onUpdate: NoAction, map: "applicant_profiles_account_fk")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model applicant_sessions {
+  id                   String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  applicant_account_id String             @db.Uuid
+  session_token_hash   String             @unique(map: "applicant_sessions_token_unique")
+  device_name          String?            @db.VarChar(150)
+  ip_address           String?            @db.Inet
+  user_agent           String?
+  last_activity_at     DateTime           @default(now()) @db.Timestamptz(6)
+  expires_at           DateTime           @db.Timestamptz(6)
+  revoked_at           DateTime?          @db.Timestamptz(6)
+  created_at           DateTime           @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime           @default(now()) @db.Timestamptz(6)
+  applicant_accounts   applicant_accounts @relation(fields: [applicant_account_id], references: [id], onUpdate: NoAction, map: "applicant_sessions_account_fk")
+
+  @@index([applicant_account_id, expires_at], map: "idx_applicant_sessions_account_expiry")
+  @@index([applicant_account_id], map: "idx_applicant_sessions_active", where: raw("(revoked_at IS NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model application_addresses {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id         String                 @db.Uuid
+  address_type           String                 @db.VarChar(20)
+  house_flat_street      String?                @db.VarChar(250)
+  village_locality       String?                @db.VarChar(150)
+  post_office            String?                @db.VarChar(150)
+  district               String?                @db.VarChar(100)
+  state                  String?                @db.VarChar(100)
+  pin_code               String?                @db.VarChar(6)
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime               @default(now()) @db.Timestamptz(6)
+  admission_applications admission_applications @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+
+  @@unique([application_id, address_type], map: "application_addresses_unique_type")
+  @@index([application_id], map: "idx_application_addresses_application")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model application_bonus_claims {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id         String                 @db.Uuid
+  bonus_config_id        String                 @db.Uuid
+  verification_status    String                 @default("Pending") @db.VarChar(20)
+  approved_bonus_marks   Int                    @default(0)
+  verified_by            String?                @db.Uuid
+  verified_at            DateTime?              @db.Timestamptz(6)
+  admin_notes            String?
+  created_at             DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at             DateTime               @default(now()) @db.Timestamptz(6)
+  admission_applications admission_applications @relation(fields: [application_id], references: [id], onUpdate: NoAction)
+  admission_bonus_config admission_bonus_config @relation(fields: [bonus_config_id], references: [id], onUpdate: NoAction)
+
+  @@unique([application_id, bonus_config_id], map: "application_bonus_claims_unique")
+  @@index([application_id], map: "idx_bonus_claims_application")
+  @@index([bonus_config_id], map: "idx_bonus_claims_config")
+  @@index([verification_status], map: "idx_bonus_claims_pending", where: raw("((verification_status)::text = 'Pending'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model application_duplicate_reviews {
+  id                                                                                                  String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  application_id                                                                                      String                  @db.Uuid
+  matched_application_id                                                                              String?                 @db.Uuid
+  matched_student_id                                                                                  String?                 @db.Uuid
+  review_status                                                                                       String                  @default("Pending") @db.VarChar(30)
+  reviewed_by                                                                                         String?                 @db.Uuid
+  reviewed_at                                                                                         DateTime?               @db.Timestamptz(6)
+  review_notes                                                                                        String?
+  created_at                                                                                          DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at                                                                                          DateTime                @default(now()) @db.Timestamptz(6)
+  admission_applications_application_duplicate_reviews_application_idToadmission_applications         admission_applications  @relation("application_duplicate_reviews_application_idToadmission_applications", fields: [application_id], references: [id], onUpdate: NoAction)
+  admission_applications_application_duplicate_reviews_matched_application_idToadmission_applications admission_applications? @relation("application_duplicate_reviews_matched_application_idToadmission_applications", fields: [matched_application_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  students                                                                                            students?               @relation(fields: [matched_student_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([application_id, matched_application_id], map: "uq_duplicate_review_application_pair", where: raw("(matched_application_id IS NOT NULL)"))
+  @@unique([application_id, matched_student_id], map: "uq_duplicate_review_student_pair", where: raw("(matched_student_id IS NOT NULL)"))
+  @@index([application_id], map: "idx_duplicate_reviews_application")
+  @@index([matched_application_id], map: "idx_duplicate_reviews_matched_application", where: raw("(matched_application_id IS NOT NULL)"))
+  @@index([matched_student_id], map: "idx_duplicate_reviews_matched_student", where: raw("(matched_student_id IS NOT NULL)"))
+  @@index([review_status], map: "idx_duplicate_reviews_pending", where: raw("((review_status)::text = 'Pending'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model application_field_settings {
+  id                               String                           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_setting_id             String                           @db.Uuid
+  field_id                         String                           @db.Uuid
+  is_enabled                       Boolean                          @default(true)
+  is_required                      Boolean                          @default(false)
+  created_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                         @default(now()) @db.Timestamptz(6)
+  session_class_admission_settings session_class_admission_settings @relation(fields: [admission_setting_id], references: [id], onUpdate: NoAction)
+  admission_application_fields     admission_application_fields     @relation(fields: [field_id], references: [id], onUpdate: NoAction)
+
+  @@unique([admission_setting_id, field_id], map: "application_field_settings_unique")
+  @@index([admission_setting_id], map: "idx_application_field_settings_admission")
+  @@index([field_id], map: "idx_application_field_settings_field")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model classes {
+  students_admitted                students[]                         @relation("StudentAdmissionClass")
+  id                               String                             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  class_name                       String                             @unique @db.VarChar(50)
+  display_order                    Int                                @unique
+  is_active                        Boolean                            @default(true)
+  created_at                       DateTime                           @default(now()) @db.Timestamptz(6)
+  updated_at                       DateTime                           @default(now()) @db.Timestamptz(6)
+  class_code                       String                             @unique @db.VarChar(20)
+  session_class_admission_settings session_class_admission_settings[]
+  sections                         sections[]
+  student_enrollments              student_enrollments[]
+  class_subjects                   class_subjects[]
+  examination_classes              examination_classes[]
+}
+
+model sections {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academic_session_id String   @db.Uuid
+  class_id            String   @db.Uuid
+  section_name        String   @db.VarChar(20)
+  display_order       Int
+  capacity            Int      @default(50)
+  is_active           Boolean  @default(true)
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  academic_session    academic_sessions     @relation(fields: [academic_session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  school_class        classes               @relation(fields: [class_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  student_enrollments student_enrollments[]
+
+  @@unique([academic_session_id, class_id, section_name], map: "uq_sections_session_class_name")
+  @@unique([academic_session_id, class_id, display_order], map: "uq_sections_session_class_order")
+  @@index([academic_session_id, class_id], map: "idx_sections_session_class")
+}
+
+model guardians {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  first_name        String              @db.VarChar(100)
+  middle_name       String?             @db.VarChar(100)
+  last_name         String?             @db.VarChar(100)
+  phone             String              @db.VarChar(15)
+  alternate_phone   String?             @db.VarChar(15)
+  email             String?             @db.VarChar(150)
+  occupation        String?             @db.VarChar(100)
+  address           String?
+  aadhaar_encrypted String?
+  is_active         Boolean             @default(true)
+  notes             String?
+  created_at        DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime            @default(now()) @db.Timestamptz(6)
+  student_guardians student_guardians[]
+
+  @@index([phone], map: "idx_guardians_phone")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payment_gateway_configs {
+  id                         String                       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider_code              String                       @unique(map: "uq_payment_gateway_provider") @db.VarChar(30)
+  provider_name              String                       @db.VarChar(100)
+  is_active                  Boolean                      @unique(map: "uq_payment_gateway_one_active", where: raw("(is_active = true)")) @default(false)
+  merchant_account_id        String?                      @db.VarChar(150)
+  public_key_reference       String?
+  secret_key_reference       String?
+  webhook_secret_reference   String?
+  created_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime                     @default(now()) @db.Timestamptz(6)
+  admission_payment_attempts admission_payment_attempts[]
+  payment_webhook_events     payment_webhook_events[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payment_webhook_events {
+  id                      String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gateway_config_id       String                  @db.Uuid
+  provider_code           String                  @db.VarChar(30)
+  provider_event_id       String                  @db.VarChar(150)
+  event_type              String                  @db.VarChar(100)
+  payload_hash            String                  @db.VarChar(128)
+  signature_verified      Boolean                 @default(false)
+  processing_status       String                  @default("Received") @db.VarChar(20)
+  received_at             DateTime                @default(now()) @db.Timestamptz(6)
+  processed_at            DateTime?               @db.Timestamptz(6)
+  processing_error        String?
+  created_at              DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime                @default(now()) @db.Timestamptz(6)
+  payment_gateway_configs payment_gateway_configs @relation(fields: [gateway_config_id], references: [id], onUpdate: NoAction)
+
+  @@unique([provider_code, provider_event_id], map: "uq_webhook_provider_event")
+  @@index([gateway_config_id], map: "idx_webhook_events_gateway")
+  @@index([received_at(sort: Desc)], map: "idx_webhook_events_received")
+  @@index([processing_status], map: "idx_webhook_events_status")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model session_class_admission_settings {
+  id                           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id                   String                         @db.Uuid
+  class_id                     String                         @db.Uuid
+  is_admission_open            Boolean                        @default(false)
+  application_start_date       DateTime?                      @db.Date
+  application_last_date        DateTime?                      @db.Date
+  extension_reason             String?
+  application_fee              Int?
+  total_seats                  Int?
+  maximum_waitlist             Int                            @default(0)
+  interview_enabled            Boolean                        @default(false)
+  interview_max_marks          Int                            @default(0)
+  created_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  updated_at                   DateTime                       @default(now()) @db.Timestamptz(6)
+  admission_applications       admission_applications[]
+  admission_bonus_config       admission_bonus_config[]
+  admission_document_checklist admission_document_checklist[]
+  admission_exam_settings      admission_exam_settings?
+  admission_number_sequences   admission_number_sequences[]
+  admission_subjects           admission_subjects[]
+  application_field_settings   application_field_settings[]
+  classes                      classes                        @relation(fields: [class_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  academic_sessions            academic_sessions              @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([session_id, class_id], map: "unique_session_class")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model student_addresses {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id      String   @db.Uuid
+  address_type    String   @db.VarChar(20)
+  house_flat_no   String?  @db.VarChar(100)
+  street_locality String
+  post_office     String?  @db.VarChar(100)
+  police_station  String?  @db.VarChar(100)
+  block_tehsil    String?  @db.VarChar(100)
+  district        String   @db.VarChar(100)
+  state           String   @db.VarChar(100)
+  pin_code        String   @db.VarChar(10)
+  country         String   @default("India") @db.VarChar(100)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @default(now()) @db.Timestamptz(6)
+  students        students @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([student_id, address_type], map: "unique_student_address_type")
+}
+
+model student_guardians {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id           String    @unique(map: "unique_primary_guardian_per_student", where: raw("(is_primary = true)")) @db.Uuid
+  guardian_id          String    @db.Uuid
+  relationship         String    @db.VarChar(50)
+  is_primary           Boolean   @default(false)
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime  @default(now()) @db.Timestamptz(6)
+  guardians            guardians @relation(fields: [guardian_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  students             students  @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  is_emergency_contact Boolean   @default(false)
+
+  @@unique([student_id, guardian_id], map: "unique_student_guardian")
+  @@unique([student_id], map: "unique_emergency_contact_per_student", where: raw("(is_emergency_contact = true)"))
+}
+
+model student_previous_school {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id              String    @unique @db.Uuid
+  previous_school_name    String?   @db.VarChar(200)
+  previous_school_address String?
+  last_class_attended     String?   @db.VarChar(50)
+  previous_academic_year  String?   @db.VarChar(20)
+  tc_number               String?   @db.VarChar(50)
+  tc_issue_date           DateTime? @db.Date
+  tc_document_key         String?
+  reason_for_leaving      String?
+  created_at              DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at              DateTime  @default(now()) @db.Timestamptz(6)
+  students                students  @relation(fields: [student_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model students {
+  admission_type                  String                            @db.VarChar(10)
+  admission_session_id            String                            @db.Uuid
+  admission_class_id              String                            @db.Uuid
+  admission_session               academic_sessions                 @relation("StudentAdmissionSession", fields: [admission_session_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "students_admission_session_fkey")
+  admission_class                 classes                           @relation("StudentAdmissionClass", fields: [admission_class_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "students_admission_class_fkey")
+  id                              String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admission_number                String                            @unique @db.VarChar(50)
+  first_name                      String                            @db.VarChar(100)
+  middle_name                     String?                           @db.VarChar(100)
+  last_name                       String?                           @db.VarChar(100)
+  date_of_birth                   DateTime                          @db.Date
+  gender                          String                            @db.VarChar(10)
+  admission_date                  DateTime                          @db.Date
+  blood_group                     String?                           @db.VarChar(5)
+  status                          String                            @default("Active") @db.VarChar(20)
+  created_at                      DateTime                          @default(now()) @db.Timestamptz(6)
+  updated_at                      DateTime                          @default(now()) @db.Timestamptz(6)
+  registration_status             String                            @default("Draft") @db.VarChar(20)
+  mobile_number                   String?                           @db.VarChar(15)
+  email                           String?                           @db.VarChar(150)
+  nationality                     String                            @default("Indian") @db.VarChar(50)
+  religion                        String?                           @db.VarChar(50)
+  mother_tongue                   String?                           @db.VarChar(50)
+  admission_application_transfers admission_application_transfers[]
+  application_duplicate_reviews   application_duplicate_reviews[]
+  student_addresses               student_addresses[]
+  student_guardians               student_guardians[]
+  student_previous_school         student_previous_school?
+  student_documents               student_documents[]
+  student_enrollments             student_enrollments[]
+}
+
+model admin_users {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  full_name             String    @db.VarChar(150)
+  email                 String    @unique @db.VarChar(255)
+  password_hash         String    @db.Text
+  is_active             Boolean   @default(true)
+  must_change_password  Boolean   @default(false)
+  failed_login_attempts Int       @default(0)
+  locked_until          DateTime? @db.Timestamptz(6)
+  last_login_at         DateTime? @db.Timestamptz(6)
+  password_changed_at   DateTime? @db.Timestamptz(6)
+  created_at            DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+
+  user_roles                    admin_user_roles[]
+  sessions                      admin_sessions[]
+  roles_created                 admin_roles[]                   @relation("admin_role_created_by")
+  roles_updated                 admin_roles[]                   @relation("admin_role_updated_by")
+  role_assignments_made         admin_user_roles[]              @relation("admin_user_role_assigned_by")
+  permissions_granted           admin_role_permissions[]        @relation("admin_role_permission_assigned_by")
+  audit_logs_as_actor           admin_audit_logs[]              @relation("admin_audit_actor")
+  audit_logs_as_target          admin_audit_logs[]              @relation("admin_audit_target")
+  student_documents_uploaded    student_documents[]             @relation("student_document_uploaded_by")
+  examination_timetable_changes examination_timetable_history[] @relation("examination_timetable_changed_by")
+
+  @@index([is_active], map: "idx_admin_users_active")
+}
+
+model admin_roles {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  role_name   String   @db.VarChar(100)
+  role_code   String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  is_system   Boolean  @default(false)
+  is_active   Boolean  @default(true)
+  created_by  String?  @db.Uuid
+  updated_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  creator          admin_users?             @relation("admin_role_created_by", fields: [created_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  updater          admin_users?             @relation("admin_role_updated_by", fields: [updated_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  user_roles       admin_user_roles[]
+  role_permissions admin_role_permissions[]
+
+  @@index([is_active], map: "idx_admin_roles_active")
+}
+
+model admin_permissions {
+  id                            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  permission_name               String   @db.VarChar(150)
+  permission_code               String   @unique @db.VarChar(150)
+  module_code                   String   @db.VarChar(100)
+  description                   String?  @db.Text
+  is_system                     Boolean  @default(true)
+  is_assignable_by_school_admin Boolean  @default(false)
+  is_active                     Boolean  @default(true)
+  created_at                    DateTime @default(now()) @db.Timestamptz(6)
+
+  role_permissions admin_role_permissions[]
+
+  @@index([module_code, is_active], map: "idx_admin_permissions_module_active")
+}
+
+model admin_user_roles {
+  admin_user_id String   @db.Uuid
+  admin_role_id String   @db.Uuid
+  assigned_by   String?  @db.Uuid
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  user     admin_users  @relation(fields: [admin_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  role     admin_roles  @relation(fields: [admin_role_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assigner admin_users? @relation("admin_user_role_assigned_by", fields: [assigned_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@id([admin_user_id, admin_role_id])
+  @@index([admin_role_id], map: "idx_admin_user_roles_role")
+  @@index([assigned_by], map: "idx_admin_user_roles_assigner")
+}
+
+model admin_role_permissions {
+  admin_role_id       String   @db.Uuid
+  admin_permission_id String   @db.Uuid
+  assigned_by         String?  @db.Uuid
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  role       admin_roles       @relation(fields: [admin_role_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  permission admin_permissions @relation(fields: [admin_permission_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assigner   admin_users?      @relation("admin_role_permission_assigned_by", fields: [assigned_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@id([admin_role_id, admin_permission_id])
+  @@index([admin_permission_id], map: "idx_admin_role_permissions_permission")
+  @@index([assigned_by], map: "idx_admin_role_permissions_assigner")
+}
+
+model admin_sessions {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  admin_user_id String    @db.Uuid
+  token_hash    String    @unique @db.Char(64)
+  ip_address    String?   @db.Inet
+  user_agent    String?   @db.Text
+  last_seen_at  DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at    DateTime  @db.Timestamptz(6)
+  revoked_at    DateTime? @db.Timestamptz(6)
+  revoke_reason String?   @db.VarChar(100)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  user admin_users @relation(fields: [admin_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([admin_user_id, revoked_at], map: "idx_admin_sessions_user_revoked")
+  @@index([expires_at], map: "idx_admin_sessions_expires")
+}
+
+model admin_audit_logs {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_admin_user_id  String?  @db.Uuid
+  target_admin_user_id String?  @db.Uuid
+  action               String   @db.VarChar(100)
+  entity_type          String   @db.VarChar(100)
+  entity_id            String?  @db.Uuid
+  details              Json?    @db.JsonB
+  ip_address           String?  @db.Inet
+  user_agent           String?  @db.Text
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  actor  admin_users? @relation("admin_audit_actor", fields: [actor_admin_user_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  target admin_users? @relation("admin_audit_target", fields: [target_admin_user_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@index([actor_admin_user_id, created_at], map: "idx_admin_audit_actor_created")
+  @@index([target_admin_user_id, created_at], map: "idx_admin_audit_target_created")
+  @@index([entity_type, entity_id], map: "idx_admin_audit_entity")
+  @@index([created_at], map: "idx_admin_audit_created")
+}
+
+model student_admission_number_sequences {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String   @db.Uuid
+  admission_type String   @db.VarChar(10)
+  last_serial    Int      @default(0)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  academic_sessions academic_sessions @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "student_admission_number_sequences_session_id_fkey")
+
+  @@unique([session_id, admission_type], map: "student_admission_sequences_session_type_key")
+}
+
+model student_documents {
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id         String      @db.Uuid
+  document_type      String      @db.VarChar(50)
+  document_number    String?     @db.VarChar(100)
+  original_file_name String      @db.VarChar(255)
+  storage_key        String      @unique @db.VarChar(500)
+  mime_type          String      @db.VarChar(100)
+  file_size          BigInt
+  uploaded_by        String      @db.Uuid
+  uploader           admin_users @relation("student_document_uploaded_by", fields: [uploaded_by], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  created_at         DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime    @default(now()) @updatedAt @db.Timestamptz(6)
+
+  students students @relation(fields: [student_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([student_id, document_type], map: "uq_student_documents_student_type")
+  @@index([student_id], map: "idx_student_documents_student")
+  @@index([uploaded_by], map: "idx_student_documents_uploader")
+}
+
+model student_enrollments {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_id          String   @db.Uuid
+  academic_session_id String   @db.Uuid
+  class_id            String   @db.Uuid
+  section_id          String   @db.Uuid
+  roll_number         Int
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  student          students           @relation(fields: [student_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  academic_session academic_sessions  @relation(fields: [academic_session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  school_class     classes            @relation(fields: [class_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  section          sections           @relation(fields: [section_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  student_subjects student_subjects[]
+
+  @@unique([student_id, academic_session_id], map: "uq_student_enrollment_session")
+  @@unique([section_id, roll_number], map: "uq_student_enrollment_section_roll")
+  @@index([academic_session_id, class_id, section_id], map: "idx_student_enrollment_session_class_section")
+}
+
+model subjects {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subject_code   String           @unique @db.VarChar(20)
+  subject_name   String           @unique @db.VarChar(100)
+  description    String?          @db.VarChar(500)
+  is_active      Boolean          @default(true)
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
+  class_subjects class_subjects[]
+}
+
+model class_subjects {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academic_session_id String   @db.Uuid
+  class_id            String   @db.Uuid
+  subject_id          String   @db.Uuid
+  subject_type        String   @db.VarChar(20)
+  is_active           Boolean  @default(true)
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime @updatedAt @db.Timestamptz(6)
+
+  academic_session         academic_sessions          @relation(fields: [academic_session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  school_class             classes                    @relation(fields: [class_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  subject                  subjects                   @relation(fields: [subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  student_subjects         student_subjects[]
+  class_subject_components class_subject_components[]
+  examination_subjects     examination_subjects[]
+
+  @@unique([academic_session_id, class_id, subject_id], map: "uq_class_subjects_session_class_subject")
+  @@index([academic_session_id, class_id], map: "idx_class_subjects_session_class")
+  @@index([subject_id], map: "idx_class_subjects_subject")
+}
+
+model student_subjects {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  student_enrollment_id String   @db.Uuid
+  class_subject_id      String   @db.Uuid
+  subject_type          String   @db.VarChar(20)
+  assignment_source     String   @db.VarChar(20)
+  assigned_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  student_enrollment student_enrollments @relation(fields: [student_enrollment_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  class_subject      class_subjects      @relation(fields: [class_subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([student_enrollment_id, class_subject_id], map: "uq_student_subjects_enrollment_class_subject")
+  @@index([class_subject_id], map: "idx_student_subjects_class_subject")
+}
+
+model class_subject_components {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  class_subject_id String   @db.Uuid
+  component_name   String   @db.VarChar(50)
+  maximum_marks    Decimal  @db.Decimal(7, 2)
+  passing_marks    Decimal? @db.Decimal(7, 2)
+  display_order    Int      @default(1)
+  is_active        Boolean  @default(true)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @updatedAt @db.Timestamptz(6)
+
+  class_subject          class_subjects           @relation(fields: [class_subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  examination_components examination_components[]
+
+  @@unique([class_subject_id, component_name], map: "uq_class_subject_components_subject_name")
+  @@unique([class_subject_id, display_order], map: "uq_class_subject_components_subject_order")
+  @@index([class_subject_id], map: "idx_class_subject_components_class_subject")
+}
+
+model examination_types {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type_name   String   @unique(map: "uq_examination_types_name") @db.VarChar(50)
+  type_code   String   @unique(map: "uq_examination_types_code") @db.VarChar(30)
+  description String?  @db.VarChar(255)
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+
+  examinations examinations[]
+}
+
+model examinations {
+  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academic_session_id String   @db.Uuid
+  examination_type_id String   @db.Uuid
+  examination_name    String   @db.VarChar(100)
+  start_date          DateTime @db.Date
+  end_date            DateTime @db.Date
+  instructions        String?  @db.Text
+  status              String   @default("Draft") @db.VarChar(20)
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime @updatedAt @db.Timestamptz(6)
+
+  academic_session academic_sessions @relation(fields: [academic_session_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  examination_type examination_types @relation(fields: [examination_type_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  examination_classes examination_classes[]
+
+  @@unique([academic_session_id, examination_name], map: "uq_examinations_session_name")
+  @@index([academic_session_id, status], map: "idx_examinations_session_status")
+  @@index([examination_type_id], map: "idx_examinations_type")
+}
+
+model examination_classes {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examination_id String   @db.Uuid
+  class_id       String   @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+
+  examination  examinations @relation(fields: [examination_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  school_class classes      @relation(fields: [class_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  examination_subjects examination_subjects[]
+
+  @@unique([examination_id, class_id], map: "uq_examination_classes_exam_class")
+  @@index([class_id], map: "idx_examination_classes_class")
+}
+
+model examination_subjects {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examination_class_id String   @db.Uuid
+  class_subject_id     String   @db.Uuid
+  created_at           DateTime @default(now()) @db.Timestamptz(6)
+
+  examination_class examination_classes @relation(fields: [examination_class_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  class_subject     class_subjects      @relation(fields: [class_subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  examination_components examination_components[]
+
+  @@unique([examination_class_id, class_subject_id], map: "uq_examination_subjects_exam_class_subject")
+  @@index([class_subject_id], map: "idx_examination_subjects_class_subject")
+}
+
+model examination_components {
+  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examination_subject_id     String   @db.Uuid
+  class_subject_component_id String   @db.Uuid
+  component_name             String   @db.VarChar(50)
+  maximum_marks              Decimal  @db.Decimal(7, 2)
+  passing_marks              Decimal? @db.Decimal(7, 2)
+  created_at                 DateTime @default(now()) @db.Timestamptz(6)
+  updated_at                 DateTime @updatedAt @db.Timestamptz(6)
+
+  examination_subject     examination_subjects     @relation(fields: [examination_subject_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  class_subject_component class_subject_components @relation(fields: [class_subject_component_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  examination_timetable examination_timetable?
+
+  @@unique([examination_subject_id, class_subject_component_id], map: "uq_examination_components_subject_component")
+  @@index([class_subject_component_id], map: "idx_examination_components_source")
+}
+
+model examination_timetable {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examination_component_id String   @unique(map: "uq_examination_timetable_component") @db.Uuid
+  exam_date                DateTime @db.Date
+  start_time               DateTime @db.Time(0)
+  end_time                 DateTime @db.Time(0)
+  instructions             String?  @db.Text
+  created_at               DateTime @default(now()) @db.Timestamptz(6)
+  updated_at               DateTime @updatedAt @db.Timestamptz(6)
+
+  examination_component examination_components @relation(fields: [examination_component_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  timetable_history examination_timetable_history[]
+}
+
+model examination_timetable_history {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  examination_timetable_id String   @db.Uuid
+  previous_exam_date       DateTime @db.Date
+  previous_start_time      DateTime @db.Time(0)
+  previous_end_time        DateTime @db.Time(0)
+  new_exam_date            DateTime @db.Date
+  new_start_time           DateTime @db.Time(0)
+  new_end_time             DateTime @db.Time(0)
+  reason                   String   @db.VarChar(500)
+  changed_by_admin_user_id String   @db.Uuid
+  changed_at               DateTime @default(now()) @db.Timestamptz(6)
+
+  examination_timetable examination_timetable @relation(fields: [examination_timetable_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  changed_by_admin      admin_users           @relation("examination_timetable_changed_by", fields: [changed_by_admin_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([examination_timetable_id, changed_at], map: "idx_examination_timetable_history_timetable")
+  @@index([changed_by_admin_user_id], map: "idx_examination_timetable_history_admin")
+}
+model school_profile {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  singleton_key   Boolean  @unique @default(true)
+  school_name     String   @db.VarChar(200)
+  address         String?
+  phone_number    String?  @db.VarChar(20)
+  email           String?  @db.VarChar(254)
+  principal_name  String?  @db.VarChar(200)
+  logo_storage_key String? @unique
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime @updatedAt @db.Timestamptz(6)
+}
